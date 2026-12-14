@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f5f7">
+<title>后台 · 待办数据</title>
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --sub: #8e8e93;
+    --line: #e9e9ed;
+    --accent: #0a84ff;
+    --danger: #ff453a;
+    --ok: #30b158;
+    --warn: #ff9f0a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro SC", "PingFang SC",
+      "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 46px 20px 80px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { width: 100%; max-width: 780px; }
+
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
+  .back { font-size: 14px; color: var(--accent); text-decoration: none; white-space: nowrap; }
+  .back:hover { text-decoration: underline; }
+  .meta { margin: 8px 0 0; font-size: 13px; color: var(--sub); }
+
+  /* 指标卡 */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 20px 0 14px; }
+  .stat {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 13px 15px; display: flex; flex-direction: column; gap: 3px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.03);
+  }
+  .stat .k { font-size: 12px; color: var(--sub); }
+  .stat strong { font-size: 23px; font-weight: 600; letter-spacing: -0.02em; }
+  .stat .k.alert { color: var(--danger); }
+
+  /* 图表 */
+  .charts { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .panel {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 15px 16px 14px; box-shadow: 0 1px 2px rgba(0,0,0,.03); min-width: 0;
+  }
+  .panel h3 { margin: 0 0 2px; font-size: 13.5px; font-weight: 600; }
+  .legend { display: flex; gap: 12px; font-size: 11.5px; color: var(--sub); margin-bottom: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 128px; }
+  .bcol { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; min-width: 0; }
+  .pair { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+  .bar { width: 46%; max-width: 14px; border-radius: 3px 3px 0 0; background: #c9dcf7; transition: height .3s; }
+  .bar.done { background: #b8e0c6; }
+  .blabel { font-size: 10.5px; color: #b0b0b6; white-space: nowrap; }
+
+  .catbars { display: flex; flex-direction: column; gap: 9px; }
+  .catrow { display: grid; grid-template-columns: 58px 1fr 34px; align-items: center; gap: 8px; font-size: 12.5px; }
+  .catrow .nm { color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .catrow .track { height: 8px; background: #f0f0f4; border-radius: 999px; overflow: hidden; }
+  .catrow .fill { height: 100%; border-radius: 999px; transition: width .3s; }
+  .catrow .num { text-align: right; color: var(--sub); font-variant-numeric: tabular-nums; }
+
+  /* 工具条 */
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .toolbar input[type="search"] {
+    flex: 1; min-width: 150px; font-family: inherit; font-size: 13.5px;
+    border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 8px 11px;
+  }
+  .toolbar input:focus, .toolbar select:focus { outline: none; border-color: #c9c9d0; }
+  .toolbar select {
+    font-family: inherit; font-size: 13px; color: var(--text);
+    border: 1px solid var(--line); background: #fff; border-radius: 9px;
+    padding: 7px 8px; max-width: 140px; cursor: pointer;
+  }
+
+  .bulk { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; font-size: 13px; color: var(--sub); }
+  .bulk button {
+    font-family: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: 8px;
+    border: 1px solid var(--line); background: #fff; color: var(--text); cursor: pointer;
+  }
+  .bulk button:hover { border-color: #d4d4dc; }
+  .bulk button.danger { color: var(--sub); }
+  .bulk button.danger:hover { color: var(--danger); border-color: #ffd7d4; background: #fff8f7; }
+  .bulk button:disabled { opacity: .45; cursor: default; }
+  .bulk .cnt { margin-left: auto; }
+
+  /* 列表 */
+  .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+  .row {
+    background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--p, #e5e5ea);
+    border-radius: 12px; padding: 10px 12px; display: grid;
+    grid-template-columns: 20px 1fr auto auto; align-items: center; gap: 10px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.03);
+  }
+  .row.p-high { --p: #ff453a; }
+  .row.p-medium { --p: #ffb340; }
+  .row.p-low { --p: #d9d9de; }
+  .row.done .txt { color: #b0b0b6; text-decoration: line-through; }
+  .row input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+  .cell { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .txt { font-size: 14.5px; word-break: break-word; overflow-wrap: anywhere; }
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tag { font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 5px; white-space: nowrap; }
+  .tag.cat { font-weight: 500; }
+  .tag.due { color: var(--sub); background: #f2f2f5; }
+  .tag.due.today { color: var(--accent); background: #eaf3ff; }
+  .tag.due.bad { color: var(--danger); background: #fff0ef; }
+  .time { font-size: 11.5px; color: var(--sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ops { display: flex; gap: 4px; }
+  .ops button {
+    font-family: inherit; font-size: 12px; padding: 5px 8px; border-radius: 7px;
+    border: 1px solid var(--line); background: #fff; color: var(--sub); cursor: pointer;
+  }
+  .ops button:hover { color: var(--text); border-color: #d4d4dc; }
+  .ops button.danger:hover { color: var(--danger); border-color: #ffd7d4; background: #fff8f7; }
+
+  .empty { text-align: center; color: var(--sub); font-size: 14px; padding: 50px 0; margin: 0; }
+  .foot { margin-top: 24px; font-size: 11.5px; color: #b8b8be; line-height: 1.9; }
+  .foot code { background: #ececf0; border-radius: 4px; padding: 1px 5px; font-size: 11px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 12px);
+    background: rgba(29,29,31,.92); color: #fff; font-size: 14px; padding: 10px 18px;
+    border-radius: 999px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 700px) {
+    body { padding: 28px 14px 64px; }
+    h1 { font-size: 23px; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .charts { grid-template-columns: 1fr; }
+    .row { grid-template-columns: 18px 1fr auto; grid-template-areas: "cb cell ops" ". time ops"; row-gap: 6px; }
+    .row input { grid-area: cb; }
+    .row .cell { grid-area: cell; }
+    .row .time { grid-area: time; }
+    .row .ops { grid-area: ops; justify-self: end; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="top">
+    <h1>后台数据</h1>
+    <a class="back" href="/">回前台 →</a>
+  </div>
+  <p class="meta" id="meta">正在读取…</p>
+
+  <section class="stats">
+    <div class="stat"><span class="k">总任务</span><strong id="sTotal">–</strong></div>
+    <div class="stat"><span class="k">未完成</span><strong id="sActive">–</strong></div>
+    <div class="stat"><span class="k alert">逾期</span><strong id="sOverdue">–</strong></div>
+    <div class="stat"><span class="k">已完成</span><strong id="sDone">–</strong></div>
+  </section>
+
+  <section class="charts">
+    <div class="panel">
+      <h3>近 7 天</h3>
+      <div class="legend">
+        <span><i style="background:#c9dcf7"></i>新增</span>
+        <span><i style="background:#b8e0c6"></i>完成</span>
+      </div>
+      <div class="bars" id="trend"></div>
+    </div>
+    <div class="panel">
+      <h3>分类占比</h3>
+      <div class="legend"><span>按任务条数</span></div>
+      <div class="catbars" id="catBars"></div>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="搜索任务内容或分类">
+    <select id="fStatus">
+      <option value="all">全部状态</option>
+      <option value="active">未完成</option>
+      <option value="done">已完成</option>
+      <option value="overdue">已逾期</option>
+    </select>
+    <select id="fCat"><option value="all">全部分类</option></select>
+    <select id="fPrio">
+      <option value="all">全部优先级</option>
+      <option value="high">高</option>
+      <option value="medium">中</option>
+      <option value="low">低</option>
+    </select>
+  </div>
+
+  <div class="bulk">
+    <button type="button" id="selAll">全选</button>
+    <button type="button" id="bulkDone">批量完成</button>
+    <button type="button" id="bulkDel" class="danger">批量删除</button>
+    <button type="button" id="clearDone" class="danger">清空已完成</button>
+    <span class="cnt" id="selCount">未选择</span>
+  </div>
+
+  <ul class="rows" id="rows"></ul>
+  <p class="empty" id="empty" hidden>没有符合条件的任务</p>
+
+  <p class="foot">
+    接口：<code>GET /api/todos</code> · <code>POST /api/todos</code> · <code>PATCH /api/todos/:id</code> · <code>DELETE /api/todos/:id</code> · <code>POST /api/categories</code><br>
+    数据实时取自 <code>data.json</code>。
+  </p>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const rowsEl = $('rows');
+  const emptyEl = $('empty');
+  const trendEl = $('trend');
+  const catBarsEl = $('catBars');
+  const selected = new Set();
+
+  let todos = [];
+  let categories = [];
+
+  const PRIO_LABEL = { high: '高', medium: '中', low: '低' };
+
+  function ymd(d) {
+    const p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function todayStr() { return ymd(new Date()); }
+  function diffDays(dateStr) {
+    const d = new Date(); d.setHours(0, 0, 0, 0);
+    const p = dateStr.split('-').map(Number);
+    return Math.round((new Date(p[0], p[1] - 1, p[2]) - d) / 86400000);
+  }
+  function fmt(ts) {
+    if (!ts) return '—';
+    const d = new Date(ts); const p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+      ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function hexToRgba(hex, alpha) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return 'rgba(142,142,147,' + alpha + ')';
+    const n = parseInt(m[1], 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + alpha + ')';
+  }
+  function catColor(name) {
+    const c = categories.find(x => x.name === name);
+    return c ? c.color : '#8e8e93';
+  }
+
+  async function api(path, options) {
+    const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || '请求失败（' + res.status + '）');
+    return data;
+  }
+
+  /* ---------- 筛选 ---------- */
+  function filtered() {
+    const q = $('q').value.trim().toLowerCase();
+    const st = $('fStatus').value;
+    const cat = $('fCat').value;
+    const pr = $('fPrio').value;
+
+    return todos.filter(t => {
+      if (st === 'active' && t.done) return false;
+      if (st === 'done' && !t.done) return false;
+      if (st === 'overdue' && !(t.dueDate && !t.done && diffDays(t.dueDate) < 0)) return false;
+      if (cat === '__none__') { if (t.category) return false; }
+      else if (cat !== 'all' && t.category !== cat) return false;
+      if (pr !== 'all' && t.priority !== pr) return false;
+      if (q) {
+        const hay = (t.text + ' ' + (t.category || '')).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  /* ---------- 渲染 ---------- */
+  function renderStats() {
+    const total = todos.length;
+    const done = todos.filter(t => t.done).length;
+    const overdue = todos.filter(t => !t.done && t.dueDate && diffDays(t.dueDate) < 0).length;
+    $('sTotal').textContent = total;
+    $('sActive').textContent = total - done;
+    $('sOverdue').textContent = overdue;
+    $('sDone').textContent = done;
+    $('meta').textContent = '共 ' + total + ' 条记录 · 最后刷新 ' +
+      new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  }
+
+  function renderTrend() {
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - i);
+      days.push({ key: ymd(d), label: (d.getMonth() + 1) + '/' + d.getDate(), created: 0, done: 0 });
+    }
+    const map = {};
+    days.forEach(d => { map[d.key] = d; });
+
+    for (const t of todos) {
+      const ck = ymd(new Date(t.createdAt));
+      if (map[ck]) map[ck].created++;
+      if (t.done && t.completedAt) {
+        const dk = ymd(new Date(t.completedAt));
+        if (map[dk]) map[dk].done++;
+      }
+    }
+
+    const max = Math.max(1, ...days.map(d => Math.max(d.created, d.done)));
+    trendEl.innerHTML = '';
+    for (const d of days) {
+      const col = document.createElement('div');
+      col.className = 'bcol';
+
+      const pair = document.createElement('div');
+      pair.className = 'pair';
+
+      const b1 = document.createElement('div');
+      b1.className = 'bar';
+      b1.style.height = Math.max(2, Math.round(d.created / max * 100)) + '%';
+      b1.title = d.label + ' 新增 ' + d.created + ' 条';
+
+      const b2 = document.createElement('div');
+      b2.className = 'bar done';
+      b2.style.height = Math.max(2, Math.round(d.done / max * 100)) + '%';
+      b2.title = d.label + ' 完成 ' + d.done + ' 条';
+
+      pair.append(b1, b2);
+
+      const lab = document.createElement('span');
+      lab.className = 'blabel';
+      lab.textContent = d.label;
+
+      col.append(pair, lab);
+      trendEl.appendChild(col);
+    }
+  }
+
+  function renderCatBars() {
+    const counts = new Map();
+    for (const t of todos) {
+      const k = t.category || '未分类';
+      counts.set(k, (counts.get(k) || 0) + 1);
+    }
+    const total = todos.length || 1;
+    const list = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+
+    catBarsEl.innerHTML = '';
+    if (!list.length) {
+      const p = document.createElement('p');
+      p.className = 'empty';
+      p.style.padding = '20px 0';
+      p.textContent = '暂无数据';
+      catBarsEl.appendChild(p);
+      return;
+    }
+
+    for (const [name, n] of list) {
+      const row = document.createElement('div');
+      row.className = 'catrow';
+
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = name;
+
+      const track = document.createElement('div');
+      track.className = 'track';
+      const fill = document.createElement('div');
+      fill.className = 'fill';
+      fill.style.width = Math.max(4, Math.round(n / total * 100)) + '%';
+      fill.style.background = name === '未分类' ? '#c7c7cc' : catColor(name);
+      track.appendChild(fill);
+
+      const num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = n;
+
+      row.append(nm, track, num);
+      catBarsEl.appendChild(row);
+    }
+  }
+
+  function renderRows() {
+    const list = filtered();
+    rowsEl.innerHTML = '';
+
+    for (const t of list) rowsEl.appendChild(rowEl(t));
+    emptyEl.hidden = list.length > 0;
+    $('selCount').textContent = selected.size ? '已选 ' + selected.size + ' 项' : '未选择';
+    $('bulkDone').disabled = selected.size === 0;
+    $('bulkDel').disabled = selected.size === 0;
+  }
+
+  function rowEl(t) {
+    const li = document.createElement('li');
+    li.className = 'row p-' + (t.priority || 'medium') + (t.done ? ' done' : '');
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = selected.has(t.id);
+    cb.addEventListener('change', () => {
+      if (cb.checked) selected.add(t.id);
+      else selected.delete(t.id);
+      $('selCount').textContent = selected.size ? '已选 ' + selected.size + ' 项' : '未选择';
+      $('bulkDone').disabled = selected.size === 0;
+      $('bulkDel').disabled = selected.size === 0;
+    });
+
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+
+    const txt = document.createElement('span');
+    txt.className = 'txt';
+    txt.textContent = t.text;
+    cell.appendChild(txt);
+
+    const tags = document.createElement('span');
+    tags.className = 'tags';
+
+    const pTag = document.createElement('span');
+    pTag.className = 'tag';
+    pTag.textContent = 'P' + (PRIO_LABEL[t.priority] || '中');
+    pTag.style.color = t.priority === 'high' ? '#ff453a' : t.priority === 'low' ? '#8e8e93' : '#d98200';
+    pTag.style.background = t.priority === 'high' ? '#fff0ef' : t.priority === 'low' ? '#f2f2f5' : '#fff6e8';
+    tags.appendChild(pTag);
+
+    const cat = t.category || '未分类';
+    const color = catColor(t.category);
+    const cTag = document.createElement('span');
+    cTag.className = 'tag cat';
+    cTag.textContent = cat;
+    cTag.style.color = color;
+    cTag.style.background = hexToRgba(color, 0.12);
+    tags.appendChild(cTag);
+
+    if (t.dueDate) {
+      const d = diffDays(t.dueDate);
+      const dTag = document.createElement('span');
+      dTag.className = 'tag due' + (!t.done && d < 0 ? ' bad' : (!t.done && d === 0 ? ' today' : ''));
+      dTag.textContent = t.dueDate + (d < 0 && !t.done ? '（逾期）' : d === 0 && !t.done ? '（今天）' : '');
+      tags.appendChild(dTag);
+    }
+
+    cell.appendChild(tags);
+
+    const time = document.createElement('span');
+    time.className = 'time';
+    time.textContent = fmt(t.createdAt);
+
+    const ops = document.createElement('span');
+    ops.className = 'ops';
+
+    const bToggle = document.createElement('button');
+    bToggle.type = 'button';
+    bToggle.textContent = t.done ? '撤回' : '完成';
+    bToggle.addEventListener('click', () => patchTodo(t.id, { done: !t.done }));
+
+    const bDel = document.createElement('button');
+    bDel.type = 'button';
+    bDel.className = 'danger';
+    bDel.textContent = '删除';
+    bDel.addEventListener('click', () => removeTodo(t.id));
+
+    ops.append(bToggle, bDel);
+    li.append(cb, cell, time, ops);
+    return li;
+  }
+
+  function renderCatFilterOptions() {
+    const sel = $('fCat');
+    const current = sel.value;
+    sel.innerHTML = '<option value="all">全部分类</option>';
+    for (const c of categories) {
+      const o = document.createElement('option');
+      o.value = c.name;
+      o.textContent = c.name;
+      sel.appendChild(o);
+    }
+    if (todos.some(t => !t.category)) {
+      const o = document.createElement('option');
+      o.value = '__none__';
+      o.textContent = '未分类';
+      sel.appendChild(o);
+    }
+    sel.value = [...sel.options].some(o => o.value === current) ? current : 'all';
+  }
+
+  function renderAll() {
+    renderStats();
+    renderTrend();
+    renderCatBars();
+    renderCatFilterOptions();
+    for (const id of [...selected]) {
+      if (!todos.some(t => t.id === id)) selected.delete(id);
+    }
+    renderRows();
+  }
+
+  /* ---------- 数据操作 ---------- */
+  async function load() {
+    try {
+      const data = await api('/api/todos');
+      todos = data.todos || [];
+      categories = data.categories || [];
+      renderAll();
+    } catch (e) {
+      toast('读取失败：' + e.message);
+    }
+  }
+
+  async function patchTodo(id, patch) {
+    try {
+      await api('/api/todos/' + id, { method: 'PATCH', body: JSON.stringify(patch) });
+      await load();
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+
+  async function removeTodo(id) {
+    try {
+      await api('/api/todos/' + id, { method: 'DELETE' });
+      selected.delete(id);
+      await load();
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+
+  /* ---------- 事件 ---------- */
+  ['q', 'fStatus', 'fCat', 'fPrio'].forEach(id => {
+    $(id).addEventListener('input', renderRows);
+    $(id).addEventListener('change', renderRows);
+  });
+
+  $('selAll').addEventListener('click', () => {
+    const ids = filtered().map(t => t.id);
+    const allSelected = ids.length > 0 && ids.every(id => selected.has(id));
+    if (allSelected) ids.forEach(id => selected.delete(id));
+    else ids.forEach(id => selected.add(id));
+    renderRows();
+  });
+
+  $('bulkDone').addEventListener('click', async () => {
+    const ids = [...selected];
+    if (!ids.length) return;
+    try {
+      for (const id of ids) {
+        await api('/api/todos/' + id, { method: 'PATCH', body: JSON.stringify({ done: true }) });
+      }
+      selected.clear();
+      await load();
+      toast('已标记 ' + ids.length + ' 项完成');
+    } catch (e) {
+      toast(e.message);
+    }
+  });
+
+  $('bulkDel').addEventListener('click', async () => {
+    const ids = [...selected];
+    if (!ids.length) return;
+    if (!confirm('删除选中的 ' + ids.length + ' 条任务？')) return;
+    try {
+      for (const id of ids) {
+        await api('/api/todos/' + id, { method: 'DELETE' });
+      }
+      selected.clear();
+      await load();
+      toast('已删除 ' + ids.length + ' 条');
+    } catch (e) {
+      toast(e.message);
+    }
+  });
+
+  $('clearDone').addEventListener('click', async () => {
+    const doneList = todos.filter(t => t.done);
+    if (!doneList.length) return toast('没有已完成的任务');
+    if (!confirm('清空 ' + doneList.length + ' 条已完成任务？')) return;
+    try {
+      for (const t of doneList) {
+        await api('/api/todos/' + t.id, { method: 'DELETE' });
+      }
+      await load();
+      toast('已清空 ' + doneList.length + ' 条');
+    } catch (e) {
+      toast(e.message);
+    }
+  });
+
+  let timer;
+  function toast(msg) {
+    let el = document.querySelector('.toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    requestAnimationFrame(() => el.classList.add('show'));
+    clearTimeout(timer);
+    timer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  load();
+</script>
+</body>
+</html>
